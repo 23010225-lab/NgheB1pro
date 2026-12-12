@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>B1 Visual Reflex Studio - Học Thuộc & Phản Xạ Hình Ảnh</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PDF.js for Crisp Canvas Rendering & Exact Question Coordinate Mapping -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            font-family: 'Inter', sans-serif;
+            height: 100dvh;
+            overscroll-behavior-y: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fdf2f8;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #f472b6;
+            border-radius: 9999px;
+        }
+        @keyframes spotlightPulse {
+            0%, 100% { box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.75), 0 8px 20px -4px rgba(219, 39, 119, 0.4); }
+            50% { box-shadow: 0 0 0 6px rgba(244, 114, 182, 0.9), 0 10px 25px -4px rgba(236, 72, 153, 0.5); }
+        }
+        @keyframes popCard {
+            0% { transform: scale(0.985); }
+            60% { transform: scale(1.01); }
+            100% { transform: scale(1); }
+        }
+        .quiz-card-pop {
+            animation: popCard 0.25s ease-out;
+        }
+        .question-spotlight {
+            animation: spotlightPulse 1.6s infinite ease-in-out;
+            background: rgba(252, 231, 243, 0.35);
+            border: 2px solid #ec4899;
+            border-radius: 14px;
+            pointer-events: none;
+            transition: top 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s ease;
+        }
+        .safe-top {
+            padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+        }
+        .safe-bottom {
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+    </style>
+</head>
+<body class="bg-pink-50 text-pink-950 flex flex-col overflow-hidden select-none">
+
+    <!-- Compact iOS Pink Header Bar -->
+    <header class="bg-pink-50/95 backdrop-blur-md border-b border-pink-200 px-3 pb-2 safe-top flex items-center justify-between gap-2 shadow-sm z-20 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 rounded-2xl bg-gradient-to-br from-pink-500 to-fuchsia-500 text-white flex items-center justify-center shadow-sm shadow-pink-300 shrink-0">
+                <i class="fa-solid fa-heart text-sm"></i>
+            </div>
+            <div class="truncate">
+                <h1 class="font-extrabold text-pink-950 text-sm leading-tight truncate">B1 Pink Quiz</h1>
+                <p class="text-[10px] text-pink-600 font-semibold truncate">Ôn Quiz • Âm thanh phản hồi</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+            <!-- Sound Effect Toggle -->
+            <button id="soundToggleBtn" onclick="toggleSoundEffects()" title="Bật / Tắt âm thanh hiệu ứng" class="w-8 h-8 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-700 border border-pink-200 flex items-center justify-center active:scale-95 transition">
+                <i id="soundToggleIcon" class="fa-solid fa-volume-high text-xs"></i>
+            </button>
+
+            <!-- Split Orientation Toggle (Chia dọc / Chia ngang) -->
+            <button id="splitLayoutBtn" onclick="toggleSplitDirection()" title="Chuyển đổi Chia dọc / Chia ngang" class="px-2 py-1.5 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-800 border border-pink-200 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition">
+                <i id="splitLayoutIcon" class="fa-solid fa-table-rows"></i>
+                <span id="splitLayoutLabel">Chia dọc</span>
+            </button>
+
+            <!-- Test Selector -->
+            <div class="flex items-center bg-pink-100/80 border border-pink-200 rounded-xl px-2 py-1.5">
+                <select id="testSelector" onchange="playClickSound(); loadPresetTest(this.value)" class="bg-transparent text-xs font-bold text-pink-950 focus:outline-none cursor-pointer">
+                    <option value="1">Đề 01 (Tr.14-17)</option>
+                    <option value="2">Đề 02 (Tr.18-21)</option>
+                    <option value="3">Đề 03 (Tr.22-26)</option>
+                    <option value="4">Đề 04 (Tr.27-30)</option>
+                    <option value="5">Đề 05 (Tr.31-35)</option>
+                    <option value="6">Đề 06 (Tr.36-40)</option>
+                    <option value="7">Đề 07 (Tr.41-44)</option>
+                    <option value="8">Đề 08 (Tr.45-48)</option>
+                    <option value="9">Đề 09 (Tr.49-53)</option>
+                    <option value="10">Đề 10 (Tr.54-57)</option>
+                </select>
+            </div>
+
+            <!-- Load PDF -->
+            <label onclick="playClickSound()" class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-pink-500 to-fuchsia-500 text-white hover:opacity-95 active:scale-95 transition shadow-sm shadow-pink-300">
+                <i class="fa-solid fa-file-pdf"></i>
+                <span id="pdfFileName" class="max-w-[70px] sm:max-w-[130px] truncate">Mở PDF</span>
+                <input type="file" id="pdfInput" accept="application/pdf" class="hidden">
+            </label>
+
+            <!-- Edit Answers Button -->
+            <button onclick="playClickSound(); openSetupModal()" title="Chỉnh sửa đáp án & ghi chú" class="w-8 h-8 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-700 border border-pink-200 flex items-center justify-center active:scale-95 transition">
+                <i class="fa-solid fa-pen-to-square text-xs"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Dynamic Split Main Workspace (Default: Chia dọc - Trên PDF | Dưới Phiếu trả lời) -->
+    <main id="mainWorkspace" class="flex-1 flex flex-col overflow-hidden">
+
+        <!-- PDF PANE -->
+        <section id="pdfPane" class="h-[44%] w-full min-h-[155px] bg-pink-950 border-b-2 border-pink-300 flex flex-col relative transition-all duration-200">
+            <!-- PDF Toolbar -->
+            <div id="pdfToolbar" class="hidden bg-pink-950/95 text-white px-3 py-1.5 flex items-center justify-between gap-2 text-xs border-b border-pink-800 shrink-0">
+                <div class="flex items-center gap-1.5">
+                    <button onclick="playClickSound(); changePdfPage(-1)" class="w-7 h-7 rounded-xl bg-pink-900 hover:bg-pink-800 flex items-center justify-center active:scale-95" title="Trang trước">
+                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                    </button>
+                    <span class="font-mono font-bold px-1.5 text-[11px] text-pink-100">
+                        Tr. <span id="pdfCurrentPageLabel">1</span>/<span id="pdfTotalPagesLabel">1</span>
+                    </span>
+                    <button onclick="playClickSound(); changePdfPage(1)" class="w-7 h-7 rounded-xl bg-pink-900 hover:bg-pink-800 flex items-center justify-center active:scale-95" title="Trang sau">
+                        <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                    </button>
+                    <span id="spotlightStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-pink-500/30 text-pink-100 border border-pink-400/40 text-[10px] font-bold">
+                        <i class="fa-solid fa-crosshairs"></i> <span id="spotlightLabel">Câu 1</span>
+                    </span>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button onclick="playClickSound(); changePdfZoom(-0.15)" class="w-7 h-7 rounded-xl bg-pink-900 hover:bg-pink-800 flex items-center justify-center" title="Thu nhỏ">
+                        <i class="fa-solid fa-magnifying-glass-minus text-[11px]"></i>
+                    </button>
+                    <span id="pdfZoomLabel" class="font-mono text-[11px] w-10 text-center text-pink-100">100%</span>
+                    <button onclick="playClickSound(); changePdfZoom(0.15)" class="w-7 h-7 rounded-xl bg-pink-900 hover:bg-pink-800 flex items-center justify-center" title="Phóng to">
+                        <i class="fa-solid fa-magnifying-glass-plus text-[11px]"></i>
+                    </button>
+                    <button onclick="playClickSound(); toggleExpandPdfPane()" id="expandPdfBtn" class="px-2 h-7 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-[11px] font-bold flex items-center gap-1" title="Mở rộng / Thu gọn khung PDF">
+                        <i id="expandPdfIcon" class="fa-solid fa-up-down"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Empty PDF Placeholder -->
+            <div id="pdfPlaceholder" class="flex-1 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-pink-100 to-pink-50">
+                <div class="w-12 h-12 rounded-2xl bg-pink-200 text-pink-600 flex items-center justify-center text-xl mb-2 shadow-sm">
+                    <i class="fa-regular fa-file-pdf"></i>
+                </div>
+                <h2 class="font-extrabold text-pink-950 text-sm mb-1">Nạp file PDF đề cương B1</h2>
+                <p id="pdfPageHint" class="text-xs text-pink-800/80 max-w-sm mb-3">
+                    Tự động quét tọa độ 250 câu và chiếu khung hồng trỏ thẳng tới từng câu hỏi trên iPhone.
+                </p>
+                <label onclick="playClickSound()" class="cursor-pointer px-4 py-2 rounded-2xl bg-gradient-to-r from-pink-500 to-fuchsia-500 hover:opacity-95 active:scale-95 text-white text-xs font-bold shadow-md shadow-pink-300 transition">
+                    <i class="fa-solid fa-folder-open mr-1.5"></i> Chọn file PDF từ iPhone
+                    <input type="file" id="pdfInputAlt" accept="application/pdf" class="hidden">
+                </label>
+            </div>
+
+            <!-- Scrollable PDF Canvas Container -->
+            <div id="pdfCanvasWrapper" class="hidden flex-1 overflow-auto bg-pink-950/95 flex justify-center items-start p-2 relative scroll-smooth">
+                <div id="pdfPageStage" class="relative shadow-2xl bg-pink-50 rounded-xl overflow-hidden">
+                    <canvas id="pdfCanvas" class="block"></canvas>
+                    <div id="pdfSpotlightBox" class="hidden absolute left-1.5 right-1.5 question-spotlight"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- QUIZ & REFLEX PANEL (ALL-PINK QUIZ THEME) -->
+        <section id="quizPane" class="flex-1 bg-pink-50 flex flex-col overflow-hidden safe-bottom">
+            <!-- Action Toolbar -->
+            <div class="px-3 py-2 bg-pink-100/80 border-b border-pink-200 flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <h2 id="currentTestTitle" class="font-extrabold text-pink-950 text-xs sm:text-sm truncate">Đề 01 (25 câu)</h2>
+                        <span id="pageBadge" class="px-1.5 py-0.5 rounded-md bg-pink-200 text-pink-900 text-[10px] font-bold shrink-0">Tr. 14-17</span>
+                    </div>
+                    <p id="quizStats" class="text-[11px] text-pink-700 font-semibold truncate">Tiến độ Quiz: 0/25 • Đúng: 0 câu</p>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="reflexModeBtn" onclick="playClickSound(); toggleReflexMode()" class="px-2.5 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-500 active:scale-95 text-white text-xs font-bold shadow-sm transition" title="Tự động nhảy sang câu tiếp theo sau khi chọn">
+                        <i class="fa-solid fa-forward-step mr-1"></i>Tự nhảy
+                    </button>
+                    <button id="cramModeBtn" onclick="playClickSound(); toggleCramMode()" class="px-2.5 py-1.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-600 active:scale-95 text-white text-xs font-bold shadow-sm transition" title="Hiện sẵn toàn bộ đáp án & mẹo nhớ tranh để học thuộc">
+                        <i class="fa-solid fa-eye mr-1"></i>Xem key
+                    </button>
+                    <button id="submitBtn" onclick="playClickSound(); gradeQuiz()" class="px-2.5 py-1.5 rounded-xl bg-pink-700 hover:bg-pink-800 active:scale-95 text-white text-xs font-bold shadow-sm transition">
+                        <i class="fa-solid fa-trophy mr-1"></i>Tổng kết
+                    </button>
+                    <button id="resetBtn" onclick="playClickSound(); resetQuiz()" class="px-2.5 py-1.5 rounded-xl bg-pink-200 hover:bg-pink-300 text-pink-950 text-xs font-bold active:scale-95 transition">
+                        Làm lại
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pink Quiz Progress Bar -->
+            <div class="w-full h-1.5 bg-pink-200/80 shrink-0 overflow-hidden">
+                <div id="quizProgressBar" class="h-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-rose-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- Reflex Mode Active Banner -->
+            <div id="reflexBanner" class="hidden bg-gradient-to-r from-pink-600 to-fuchsia-600 text-white px-3 py-1.5 flex items-center justify-between gap-2 text-xs shrink-0">
+                <div class="flex items-center gap-2 truncate">
+                    <span class="px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 font-extrabold text-[10px] shrink-0">QUIZ TỰ NHẢY</span>
+                    <span class="truncate">Đang ở <strong id="reflexCurrentQLabel">Câu 1</strong> — Chọn xong tự chuyển câu kế</span>
+                </div>
+                <button onclick="playClickSound(); shuffleQuestionOrder()" class="px-2 py-1 rounded-lg bg-pink-950/25 hover:bg-pink-950/40 font-bold text-[11px] shrink-0">
+                    <i class="fa-solid fa-shuffle mr-1"></i>Đảo câu
+                </button>
+            </div>
+
+            <!-- Sub-navigation Tabs & Quick Jump -->
+            <div class="px-3 py-1.5 bg-pink-50 border-b border-pink-200/70 flex items-center justify-between gap-2 text-xs shrink-0">
+                <div class="flex items-center gap-1">
+                    <button id="tabQuizBtn" onclick="playClickSound(); switchRightTab('quiz')" class="px-2.5 py-1 rounded-xl bg-pink-600 text-white font-bold shadow-xs transition">
+                        Ôn Quiz Đề Này
+                    </button>
+                    <button id="tabCramSheetBtn" onclick="playClickSound(); switchRightTab('cram')" class="px-2.5 py-1 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-900 border border-pink-200 font-bold transition">
+                        Bảng Học Thuộc 10 Đề
+                    </button>
+                </div>
+
+                <div id="partQuickJumps" class="flex items-center gap-1.5">
+                    <button id="retryWrongBtn" onclick="playClickSound(); toggleWrongOnlyFilter()" class="hidden px-2 py-1 rounded-xl bg-rose-200 text-rose-900 border border-rose-300 font-bold text-[11px]">
+                        Ôn câu sai
+                    </button>
+                    <select id="quickQuestionJump" onchange="playClickSound(); goToQuestion(this.value)" class="px-2 py-1 rounded-xl border border-pink-300 bg-pink-100/80 text-xs font-bold text-pink-950 focus:outline-none">
+                        <option value="">Nhảy câu...</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Score Banner (Pink Quiz Style) -->
+            <div id="scoreBanner" class="hidden bg-gradient-to-r from-pink-200/90 to-fuchsia-200/90 border-b border-pink-300 px-3 py-2 flex items-center justify-between text-xs shrink-0">
+                <div class="font-extrabold text-pink-950 flex items-center gap-1.5" id="scoreText">
+                    <i class="fa-solid fa-crown text-pink-600"></i> Kết quả: 0 / 25 câu đúng
+                </div>
+                <button onclick="playClickSound(); toggleWrongOnlyFilter()" id="bannerRetryWrongBtn" class="px-2.5 py-1 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-[11px] shadow-sm">
+                    Lọc câu sai để ôn lại
+                </button>
+            </div>
+
+            <!-- Questions Container -->
+            <div id="questionsContainer" class="flex-1 overflow-y-auto p-3 space-y-3 bg-gradient-to-b from-pink-50 to-pink-100/60"></div>
+
+            <!-- Master Study Sheet for All 10 Tests -->
+            <div id="cramSheetContainer" class="hidden flex-1 overflow-y-auto p-3 space-y-3 bg-gradient-to-b from-pink-50 to-pink-100/60"></div>
+        </section>
+    </main>
+
+    <!-- Edit Answer Key Modal -->
+    <div id="setupModal" class="hidden fixed inset-0 bg-pink-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-pink-50 rounded-3xl shadow-xl border border-pink-200 w-full max-w-lg overflow-hidden flex flex-col max-h-[85dvh]">
+            <div class="px-4 py-3 bg-pink-100 border-b border-pink-200 flex items-center justify-between">
+                <h3 class="font-bold text-pink-950 text-sm">Chỉnh sửa đáp án & ghi chú đề hiện tại</h3>
+                <button onclick="playClickSound(); closeSetupModal()" class="w-8 h-8 rounded-xl hover:bg-pink-200 text-pink-700 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-2 text-xs overflow-y-auto">
+                <p class="text-pink-800">Định dạng mỗi dòng: <code>Số câu | MC3 hoặc TEXT | Đáp án | Mẹo nhớ</code></p>
+                <textarea id="bulkInput" rows="12" class="w-full p-2.5 font-mono text-xs bg-pink-50/50 border border-pink-300 rounded-2xl focus:outline-none focus:border-pink-500 text-pink-950"></textarea>
+            </div>
+            <div class="px-4 py-3 bg-pink-100/80 border-t border-pink-200 flex justify-end gap-2">
+                <button onclick="playClickSound(); closeSetupModal()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-pink-800 hover:bg-pink-200">Hủy</button>
+                <button onclick="playClickSound(); saveBulkQuestions()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-pink-600 text-white hover:bg-pink-500">Lưu thay đổi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-pink-950/95 text-pink-50 text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-pink-400/40 transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2 max-w-[92vw] whitespace-nowrap">
+        <i class="fa-solid fa-heart text-pink-400"></i>
+        <span id="toastMsg" class="truncate">Thông báo</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. WEB AUDIO API SOUND EFFECTS (iOS & DESKTOP FRIENDLY)
+        // ==========================================
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function playClickSound() {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(680, now);
+                osc.frequency.exponentialRampToValueAtTime(420, now + 0.045);
+
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            } catch (e) {}
+        }
+
+        function playCorrectSound() {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                // Hai nốt chuông sáng vui tai (C6 -> E6)
+                const notes = [1046.5, 1318.5];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+                    gain.gain.linearRampToValueAtTime(0.22, now + idx * 0.08 + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.24);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.25);
+                });
+            } catch (e) {}
+        }
+
+        function playWrongSound() {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                // Hai nốt trầm báo sai nhẹ nhàng (E4 -> C4)
+                const notes = [329.63, 261.63];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+                    gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.11 + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.2);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.11);
+                    osc.stop(now + idx * 0.11 + 0.21);
+                });
+            } catch (e) {}
+        }
+
+        function toggleSoundEffects() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('soundToggleBtn');
+            const icon = document.getElementById('soundToggleIcon');
+            if (soundEnabled) {
+                playClickSound();
+                btn.classList.remove('opacity-60');
+                icon.className = 'fa-solid fa-volume-high text-xs';
+                showToast('Đã bật âm thanh hiệu ứng Quiz');
+            } else {
+                btn.classList.add('opacity-60');
+                icon.className = 'fa-solid fa-volume-xmark text-xs';
+                showToast('Đã tắt âm thanh');
+            }
+        }
+
+        // ==========================================
+        // 1. DATABASE OF 10 B1 TESTS (SYNCED WITH KEY PAGES 58-112)
+        // ==========================================
+        const PRESET_TESTS = {
+            1: {
+                title: "Đề 01 (25 câu)",
+                pages: "Trang 14 - 17",
+                duplicateNote: "Đề gốc chuẩn (Part 1 & 2 lặp lại y hệt ở Đề 04!)",
+                questionPages: { 1:14,2:14,3:14,4:14,5:15,6:15,7:15, 8:16,9:16,10:16,11:16,12:16,13:16, 14:17,15:17,16:17,17:17,18:17,19:17,20:17,21:17,22:17,23:17,24:17,25:17 },
+                p1: ["B", "C", "B", "A", "A", "B", "C"],
+                p2: ["B", "C", "C", "A", "C", "B"],
+                p3: ["English", "youngest", "when", "missing", "days", "get", "action", "school", "hard", "from", "professional", "paid"],
+                guides: {
+                    1: "B: Áo ngắn có thắt lưng + cổ lông ('got a belt, not a long coat... fur collar').",
+                    2: "C: Đàn guitar ('guitar would make a better option').",
+                    3: "B: Ban công ngồi ngoài trời ('sit outside with a drink and look down').",
+                    4: "A: Bóng rổ đã bỏ ('basketball match... I've given that up').",
+                    5: "A: Tóc dài chấm vai + áo sơ mi cà vạt ('shirt and tie... down to his shoulders').",
+                    6: "B: Chat Show của Larry Lane chiếu ngay sau đây ('after Larry Lane brings us his Chat Show').",
+                    7: "C: Mua sách ở hiệu sách ('near the bookshop, easy for me to call in').",
+                    8: "B: Đi xe buýt cùng bạn cho vui ('work with a friend... more sociable if we go together').",
+                    9: "C: Video quay đẹp như Hollywood ('incredible video... Hollywood director').",
+                    10: "C: Đọc đánh giá của người mua ('Reading what phone buyers have written').",
+                    11: "A: Được cô giáo tặng sách thưởng ('impressed with it, she gave me a book').",
+                    12: "C: Tiếc vì cuối tuần trôi nhanh phải về ('suddenly it's time to go').",
+                    13: "B: Trò trượt ống nước vui ('go back just to play on them').",
+                    14: "English", 15: "youngest", 16: "when", 17: "missing", 18: "days", 19: "get",
+                    20: "action", 21: "school", 22: "hard", 23: "from", 24: "professional", 25: "paid"
+                }
+            },
+            2: {
+                title: "Đề 02 (25 câu)",
+                pages: "Trang 18 - 21",
+                duplicateNote: "Đề gốc chuẩn (Part 1 & 2 lặp lại y hệt ở Đề 05!)",
+                questionPages: { 1:18,2:18,3:18,4:18,5:19,6:19,7:19, 8:20,9:20,10:20,11:20,12:20,13:20, 14:21,15:21,16:21,17:21,18:21,19:21,20:21,21:21,22:21,23:21,24:21,25:21 },
+                p1: ["A", "C", "B", "B", "C", "C", "B"],
+                p2: ["C", "C", "B", "A", "B", "C"],
+                p3: ["charity", "childhood", "five", "hard", "for", "money", "inspiration", "but", "got", "busy", "time", "rich"],
+                guides: {
+                    1: "A: Ở nhà ăn pizza ('stay in, have a pizza... get a couple of pizzas').",
+                    2: "C: Môn Mỹ thuật tiếp theo ('art class... I've got that next').",
+                    3: "B: Đi nghỉ ở sông ('The river was pretty cold').",
+                    4: "B: Học sửa ô tô ('learning how to fix cars').",
+                    5: "C: Quên máy tính bảng dưới sách ('tablet... underneath it').",
+                    6: "C: Tranh phong cảnh / đáp án Key là C.",
+                    7: "B: Kết thúc tại quán Café ('get to the café... where we'll end up').",
+                    8: "C: Đau bụng do đồ ăn địa phương ('stomach found it hard... local food').",
+                    9: "C: Chỗ tốt để làm bài tập ('stay now, to get everything done').",
+                    10: "B: Ít mẫu mã cho tuổi teen ('range of styles was quite narrow').",
+                    11: "A: Rất thông minh, trả lời gấp đôi câu hỏi Toán ('answered twice as many questions').",
+                    12: "B: Bất ngờ vì mình khóc khi anh đi học đại học.",
+                    13: "C: Muốn bạn chỉ vài kỹ thuật mới ('showed me a few other skills').",
+                    14: "charity", 15: "childhood", 16: "five", 17: "hard", 18: "for", 19: "money",
+                    20: "inspiration", 21: "but", 22: "got", 23: "busy", 24: "time", 25: "rich"
+                }
+            },
+            3: {
+                title: "Đề 03 (25 câu)",
+                pages: "Trang 22 - 26",
+                duplicateNote: "Part 3 phỏng vấn Michael (giống nội dung bài đọc Part 3 Đề 07!)",
+                questionPages: { 1:22,2:22,3:22,4:23,5:23,6:23,7:23, 8:24,9:24,10:24,11:25,12:25,13:25, 14:26,15:26,16:26,17:26,18:26,19:26,20:26,21:26,22:26,23:26,24:26,25:26 },
+                p1: ["A", "C", "A", "B", "C", "C", "A"],
+                p2: ["A", "C", "C", "A", "C", "B"],
+                p3: ["get", "feeling", "fan", "local", "know", "else", "paid", "back", "before", "time", "right", "break"],
+                guides: {
+                    1: "A: Thái rau củ ('cut the vegetables up').",
+                    2: "C: Thích sa mạc ('animals they filmed in the desert').",
+                    3: "A: Viết phần mềm máy tính ('writing computer programs').",
+                    4: "B: Quên mua kem ('had enough ice cream... didn't think we had any left').",
+                    5: "C: Để quên kính trên ghế sofa ('checking on the sofa').",
+                    6: "C: Mẹ chở ô tô đến trường ('mum gave me a lift here').",
+                    7: "A: Làm bánh mì kẹp cho em ('bread, cheese and tomatoes').",
+                    8: "A: 5 cái đầu nghĩ tốt hơn ('five minds thinking about it').",
+                    9: "C: Bảo tàng nhỏ hơn tưởng tượng ('imagined it'd be much bigger').",
+                    10: "C: Vui vì bố mẹ đến xem ('Mum and Dad could both get here').",
+                    11: "A: Bài thơ nên ngắn gọn hơn ('say the same thing in half as many words').",
+                    12: "C: Cải thiện văn phong cho trôi chảy ('get it to flow more').",
+                    13: "B: Xin giữ game thêm vài ngày ('keep it for a couple of extra days').",
+                    14: "get", 15: "feeling", 16: "fan", 17: "local", 18: "know", 19: "else",
+                    20: "paid", 21: "back", 22: "before", 23: "time", 24: "right", 25: "break"
+                }
+            },
+            4: {
+                title: "Đề 04 (25 câu)",
+                pages: "Trang 27 - 30",
+                duplicateNote: "SIÊU DỄ: Câu 1-13 TRÙNG 100% VỚI ĐỀ 01! Chỉ cần học thêm Part 3.",
+                questionPages: { 1:27,2:27,3:27,4:27,5:28,6:28,7:28, 8:29,9:29,10:29,11:29,12:29,13:29, 14:30,15:30,16:30,17:30,18:30,19:30,20:30,21:30,22:30,23:30,24:30,25:30 },
+                p1: ["B", "C", "B", "A", "A", "B", "C"],
+                p2: ["B", "C", "C", "A", "C", "B"],
+                p3: ["reading", "work", "exactly", "However", "way", "called", "main", "before", "just", "crime", "six / 6", "believe"],
+                guides: {
+                    1: "Trùng Đề 01 -> B", 2: "Trùng Đề 01 -> C", 3: "Trùng Đề 01 -> B", 4: "Trùng Đề 01 -> A",
+                    5: "Trùng Đề 01 -> A", 6: "Trùng Đề 01 -> B", 7: "Trùng Đề 01 -> C",
+                    8: "Trùng Đề 01 -> B", 9: "Trùng Đề 01 -> C", 10: "Trùng Đề 01 -> C",
+                    11: "Trùng Đề 01 -> A", 12: "Trùng Đề 01 -> C", 13: "Trùng Đề 01 -> B",
+                    14: "reading", 15: "work", 16: "exactly", 17: "However", 18: "way", 19: "called",
+                    20: "main", 21: "before", 22: "just", 23: "crime", 24: "six / 6", 25: "believe"
+                }
+            },
+            5: {
+                title: "Đề 05 (25 câu)",
+                pages: "Trang 31 - 35",
+                duplicateNote: "SIÊU DỄ: Câu 1-13 TRÙNG 100% VỚI ĐỀ 02! Chỉ cần học thêm Part 3.",
+                questionPages: { 1:31,2:31,3:31,4:32,5:32,6:32,7:32, 8:33,9:33,10:33,11:34,12:34,13:34, 14:35,15:35,16:35,17:35,18:35,19:35,20:35,21:35,22:35,23:35,24:35,25:35 },
+                p1: ["A", "C", "B", "B", "C", "C", "B"],
+                p2: ["C", "C", "B", "A", "B", "C"],
+                p3: ["information", "done", "mind", "classes", "people", "hand", "marks", "meeting", "make", "profile", "different", "skills"],
+                guides: {
+                    1: "Trùng Đề 02 -> A", 2: "Trùng Đề 02 -> C", 3: "Trùng Đề 02 -> B", 4: "Trùng Đề 02 -> B",
+                    5: "Trùng Đề 02 -> C", 6: "Trùng Đề 02 -> C", 7: "Trùng Đề 02 -> B",
+                    8: "Trùng Đề 02 -> C", 9: "Trùng Đề 02 -> C", 10: "Trùng Đề 02 -> B",
+                    11: "Trùng Đề 02 -> A", 12: "Trùng Đề 02 -> B", 13: "Trùng Đề 02 -> C",
+                    14: "information", 15: "done", 16: "mind", 17: "classes", 18: "people", 19: "hand",
+                    20: "marks", 21: "meeting", 22: "make", 23: "profile", 24: "different", 25: "skills"
+                }
+            },
+            6: {
+                title: "Đề 06 (25 câu)",
+                pages: "Trang 36 - 40",
+                duplicateNote: "Đề gốc quan trọng (Tranh 2-7 lặp lại ở Đề 09; Câu 8-13 lặp lại ở Đề 10!)",
+                questionPages: { 1:36,2:36,3:36,4:37,5:37,6:37,7:37, 8:38,9:38,10:38,11:39,12:39,13:39, 14:40,15:40,16:40,17:40,18:40,19:40,20:40,21:40,22:40,23:40,24:40,25:40 },
+                p1: ["C", "B", "C", "A", "B", "A", "C"],
+                p2: ["C", "A", "A", "B", "C", "B"],
+                p3: ["university", "2019", "Australia", "four / 4", "skillful", "watch", "nice / modest", "younger players", "parents", "team mates", "12", "basketball"],
+                guides: {
+                    1: "C: Hộp sô-cô-la ('boxes of the ones he really likes... got one').",
+                    2: "B: Ô tô cổ ('never noticed how old some of the cars were').",
+                    3: "C: Đi biển ('going to the ocean... prefer to do that').",
+                    4: "A: Rơi lược chải tóc ('hairbrush falling out').",
+                    5: "B: Khám răng ('having my teeth checked today').",
+                    6: "A: Sách lâu đài Sandham ('History of Sandham Castle').",
+                    7: "C: Khúc côn cầu trên băng ('decided on ice hockey').",
+                    8: "C: Diễn xuất quá tệ ('if that's the best they can do').",
+                    9: "A: Hỏi thầy Benson ('seen Mr Benson about it').",
+                    10: "A: Câu trả lời thú vị, chi tiết ('spoke about lots of things').",
+                    11: "B: Vui vì đi lặn cùng anh họ Martin ('go with my cousin Martin').",
+                    12: "C: Khuyến khích bạn chơi bóng rổ ('best way... is to play').",
+                    13: "B: Người trên đường chỉ nhầm hướng ('guy on the street gave us').",
+                    14: "university", 15: "2019", 16: "Australia", 17: "four / 4", 18: "skillful", 19: "watch",
+                    20: "nice / modest", 21: "younger players", 22: "parents", 23: "team mates", 24: "12", 25: "basketball"
+                }
+            },
+            7: {
+                title: "Đề 07 (25 câu)",
+                pages: "Trang 41 - 44",
+                duplicateNote: "Đề gốc quan trọng (7 tranh lặp lại ở Đề 08; Câu 8-10 lặp lại ở Đề 08!)",
+                questionPages: { 1:41,2:41,3:41,4:41,5:42,6:42,7:42, 8:43,9:43,10:43,11:43,12:43,13:43, 14:44,15:44,16:44,17:44,18:44,19:44,20:44,21:44,22:44,23:44,24:44,25:44 },
+                p1: ["B", "A", "B", "C", "C", "A", "B"],
+                p2: ["A", "C", "C", "B", "A", "C"],
+                p3: ["20 years", "10 years", "energetic", "pitch", "win", "Scotland", "money", "hard", "Liverpool", "charity", "Celtic", "ticket"],
+                guides: {
+                    1: "B: Trong túi áo khoác ('pocket of my jacket').",
+                    2: "A: Phim về cá voi ('Life Beneath the Waves... whales').",
+                    3: "B: Khỉ trên cây ('monkeys playing in their tree').",
+                    4: "C: Tóc xoăn dài, kính, vest, không ria ('suit and glasses... long fair curly hair').",
+                    5: "C: Trời nắng ('sunny weather should stay').",
+                    6: "A: Quán Café ('seeing each other at the café').",
+                    7: "B: Giá £15.99 ('to fifteen pounds ninety-nine').",
+                    8: "A: Hội trường quá lớn ('too quiet for somewhere that size').",
+                    9: "C: Diễn xuất chân thật ('realistic they managed to make').",
+                    10: "C: Đa dạng hoạt động thực hành ('practise techniques in different ways').",
+                    11: "B: Đi cùng bạn bị muộn 30 phút ('arriving half an hour later').",
+                    12: "A: Vị trí gần trường & chỗ làm ('closer to my parents' work and school').",
+                    13: "C: Chỗ dã ngoại ăn uống yên bình ('better place to sit and eat').",
+                    14: "20 years", 15: "10 years", 16: "energetic", 17: "pitch", 18: "win", 19: "Scotland",
+                    20: "money", 21: "hard", 22: "Liverpool", 23: "charity", 24: "Celtic", 25: "ticket"
+                }
+            },
+            8: {
+                title: "Đề 08 (25 câu)",
+                pages: "Trang 45 - 48",
+                duplicateNote: "Câu 1-7 giống Đề 07 (đảo thứ tự); Câu 8-10 y hệt Đề 07!",
+                questionPages: { 1:45,2:45,3:45,4:45,5:46,6:46,7:46, 8:47,9:47,10:47,11:47,12:47,13:47, 14:48,15:48,16:48,17:48,18:48,19:48,20:48,21:48,22:48,23:48,24:48,25:48 },
+                p1: ["B", "C", "B", "B", "C", "A", "A"],
+                p2: ["A", "C", "C", "A", "A", "B"],
+                p3: ["fantastic", "holidays", "letters", "booked", "first", "traffic", "hot", "a month", "camera", "suitcase", "smaller", "dry"],
+                guides: {
+                    1: "Giá £15.99 -> B", 2: "Tóc xoăn kính vest -> C", 3: "Khỉ trên cây -> B",
+                    4: "Túi áo khoác -> B", 5: "Trời nắng -> C", 6: "Quán Café -> A", 7: "Cá voi -> A",
+                    8: "Trùng Đề 07 -> A", 9: "Trùng Đề 07 -> C", 10: "Trùng Đề 07 -> C",
+                    11: "A: Thiết kế bên ngoài đẹp ('impressed with the design of the outside').",
+                    12: "A: Vui vì người đọc khen ('nice comments from some readers').",
+                    13: "B: Tìm nhóm luyện nói ('groups that meet just to practise talking').",
+                    14: "fantastic", 15: "holidays", 16: "letters", 17: "booked", 18: "first", 19: "traffic",
+                    20: "hot", 21: "a month", 22: "camera", 23: "suitcase", 24: "smaller", 25: "dry"
+                }
+            },
+            9: {
+                title: "Đề 09 (25 câu)",
+                pages: "Trang 49 - 53",
+                duplicateNote: "Câu 2-7 y hệt Đề 06; Câu 11-13 y hệt Đề 08!",
+                questionPages: { 1:49,2:49,3:49,4:50,5:50,6:50,7:50, 8:51,9:51,10:51,11:52,12:52,13:52, 14:53,15:53,16:53,17:53,18:53,19:53,20:53,21:53,22:53,23:53,24:53,25:53 },
+                p1: ["C", "B", "C", "A", "B", "A", "C"],
+                p2: ["A", "B", "C", "A", "A", "B"],
+                p3: ["charity", "money", "enjoyable", "June", "baking", "outside", "3:15 / quarter past three", "left", "neighbours", "450", "garden", "stuck"],
+                guides: {
+                    1: "C: Phim phiêu lưu 'Run!' ('called Run! adventure film').",
+                    2: "Trùng Đề 06 -> B", 3: "Trùng Đề 06 -> C", 4: "Trùng Đề 06 -> A",
+                    5: "Trùng Đề 06 -> B", 6: "Trùng Đề 06 -> A", 7: "Trùng Đề 06 -> C",
+                    8: "A: Đau răng ('when you get toothache').",
+                    9: "B: Đồ ăn có ở đó đều ngon ('like what's there, which I did').",
+                    10: "C: Trận đấu chán ('wasn't the most interesting game').",
+                    11: "Trùng Đề 08 -> A", 12: "Trùng Đề 08 -> A", 13: "Trùng Đề 08 -> B",
+                    14: "charity", 15: "money", 16: "enjoyable", 17: "June", 18: "baking", 19: "outside",
+                    20: "3:15 / quarter past three", 21: "left", 22: "neighbours", 23: "450", 24: "garden", 25: "stuck"
+                }
+            },
+            10: {
+                title: "Đề 10 (25 câu)",
+                pages: "Trang 54 - 57",
+                duplicateNote: "Câu 8-13 TRÙNG 100% VỚI ĐỀ 06! Câu 5 là ví dụ Sô-cô-la.",
+                questionPages: { 1:54,2:54,3:54,4:55,5:55,6:55,7:55, 8:56,9:56,10:56,11:56,12:56,13:56, 14:57,15:57,16:57,17:57,18:57,19:57,20:57,21:57,22:57,23:57,24:57,25:57 },
+                p1: ["A", "C", "C", "B", "C", "A", "B"],
+                p2: ["C", "A", "A", "B", "C", "B"],
+                p3: ["save", "morning", "strange", "words", "heard", "blue", "throat", "Luckily", "started", "prize", "animal", "both"],
+                guides: {
+                    1: "A: Làm bánh mì kẹp ('making some sandwiches... bread and cheese').",
+                    2: "C: Lướt ván buồm trên hồ ('windsurfing... still my favourite').",
+                    3: "C: Bài luận Lịch sử nộp ngày mai ('history essay has to be in tomorrow').",
+                    4: "B: Vườn thú động vật sống ('alive... creatures from all over the world').",
+                    5: "C: Hộp sô-cô-la ('boxes of the ones he really likes').",
+                    6: "A: Sân vận động có mái che ('football match at the stadium... roof closes').",
+                    7: "B: Bố chở ô tô ('dad said he can give me a ride').",
+                    8: "Trùng Đề 06 -> C", 9: "Trùng Đề 06 -> A", 10: "Trùng Đề 06 -> A",
+                    11: "Trùng Đề 06 -> B", 12: "Trùng Đề 06 -> C", 13: "Trùng Đề 06 -> B",
+                    14: "save", 15: "morning", 16: "strange", 17: "words", 18: "heard", 19: "blue",
+                    20: "throat", 21: "Luckily", 22: "started", 23: "prize", 24: "animal", 25: "both"
+                }
+            }
+        };
+
+        // ==========================================
+        // 2. APPLICATION STATE & PDF.JS ENGINE
+        // ==========================================
+        let currentTestId = 1;
+        let questions = [];
+        let userAnswers = {};
+        let instantChecked = {};
+        let isSubmitted = false;
+        let isCramMode = false;
+        let isReflexMode = false;
+        let filterWrongOnly = false;
+        let activeReflexQId = 1;
+
+        let pdfDocInstance = null;
+        let pdfCurrentPage = 1;
+        let pdfZoomScale = 1.0;
+        let pdfRenderTask = null;
+        let isPdfExpanded = false;
+        let isVerticalSplit = true; // true = Chia dọc (Trên - Dưới), false = Chia ngang (Trái - Phải)
+        // { testId: { qNum: { page, yRatioTop, yRatioHeight } } }
+        let scannedQuestionCoords = {};
+
+        function toggleSplitDirection() {
+            playClickSound();
+            isVerticalSplit = !isVerticalSplit;
+            const workspace = document.getElementById('mainWorkspace');
+            const pdfPane = document.getElementById('pdfPane');
+            const label = document.getElementById('splitLayoutLabel');
+            const icon = document.getElementById('splitLayoutIcon');
+            const expandIcon = document.getElementById('expandPdfIcon');
+
+            isPdfExpanded = false;
+            if (isVerticalSplit) {
+                // Chia dọc: Trên PDF - Dưới Đáp án
+                workspace.classList.remove('flex-row');
+                workspace.classList.add('flex-col');
+                pdfPane.classList.remove('border-r-2', 'w-1/2', 'h-full');
+                pdfPane.classList.add('border-b-2', 'w-full');
+                pdfPane.style.height = '44%';
+                pdfPane.style.width = '100%';
+                label.textContent = 'Chia dọc';
+                icon.className = 'fa-solid fa-table-rows';
+                expandIcon.className = 'fa-solid fa-up-down';
+                showToast('Đã chuyển sang bố cục Chia dọc (Trên - Dưới)');
+            } else {
+                // Chia ngang: Trái PDF - Phải Đáp án
+                workspace.classList.remove('flex-col');
+                workspace.classList.add('flex-row');
+                pdfPane.classList.remove('border-b-2', 'w-full');
+                pdfPane.classList.add('border-r-2', 'h-full');
+                pdfPane.style.height = '100%';
+                pdfPane.style.width = '50%';
+                label.textContent = 'Chia ngang';
+                icon.className = 'fa-solid fa-table-columns';
+                expandIcon.className = 'fa-solid fa-left-right';
+                showToast('Đã chuyển sang bố cục Chia ngang (Trái - Phải)');
+            }
+
+            if (pdfDocInstance) {
+                setTimeout(() => {
+                    const activeQ = parseInt(document.getElementById('quickQuestionJump').value) || activeReflexQId;
+                    renderPdfPage(pdfCurrentPage, scannedQuestionCoords[currentTestId]?.[activeQ] || null);
+                }, 220);
+            }
+        }
+
+        document.getElementById('pdfInput').addEventListener('change', (e) => handlePdfUpload(e.target.files[0]));
+        document.getElementById('pdfInputAlt').addEventListener('change', (e) => handlePdfUpload(e.target.files[0]));
+
+        async function handlePdfUpload(file) {
+            if (!file) return;
+            document.getElementById('pdfFileName').textContent = file.name;
+            showToast('Đang tải & quét tọa độ 250 câu trong PDF...');
+
+            try {
+                if (typeof pdfjsLib !== 'undefined') {
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                    const arrayBuffer = await file.arrayBuffer();
+                    pdfDocInstance = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+                    document.getElementById('pdfPlaceholder').classList.add('hidden');
+                    document.getElementById('pdfToolbar').classList.remove('hidden');
+                    document.getElementById('pdfCanvasWrapper').classList.remove('hidden');
+                    document.getElementById('pdfTotalPagesLabel').textContent = pdfDocInstance.numPages;
+
+                    await scanExactQuestionCoordinates(pdfDocInstance);
+                    updateQuickQuestionDropdown();
+                    await goToQuestion(1, false);
+                    showToast(`Đã nạp PDF (${pdfDocInstance.numPages} trang) & định vị xong!`);
+                }
+            } catch (err) {
+                console.error('Lỗi đọc PDF:', err);
+                showToast('Không thể đọc file PDF này. Vui lòng thử lại!');
+            }
+        }
+
+        async function scanExactQuestionCoordinates(pdfDoc) {
+            scannedQuestionCoords = {};
+            const totalPages = pdfDoc.numPages;
+            const pageLines = {};
+
+            for (let p = 1; p <= totalPages; p++) {
+                try {
+                    const page = await pdfDoc.getPage(p);
+                    const viewport = page.getViewport({ scale: 1.0 });
+                    const textContent = await page.getTextContent();
+                    const linesMap = [];
+
+                    textContent.items.forEach(item => {
+                        const str = (item.str || '').trim();
+                        if (!str) return;
+                        const yFromTop = viewport.height - item.transform[5];
+                        const xPos = item.transform[4];
+                        let existing = linesMap.find(l => Math.abs(l.y - yFromTop) < 8);
+                        if (!existing) {
+                            existing = { y: yFromTop, items: [] };
+                            linesMap.push(existing);
+                        }
+                        existing.items.push({ x: xPos, str });
+                    });
+
+                    linesMap.sort((a, b) => a.y - b.y);
+                    pageLines[p] = {
+                        height: viewport.height,
+                        lines: linesMap.map(l => ({
+                            y: l.y,
+                            text: l.items.sort((a, b) => a.x - b.x).map(i => i.str).join(' ')
+                        }))
+                    };
+                } catch (e) {
+                    console.warn('Bỏ qua trang lỗi:', p, e);
+                }
+            }
+
+            // Bước 1: Tìm trang bắt đầu của từng Đề (Test 1..10)
+            const testStartPages = {};
+            for (let t = 1; t <= 10; t++) {
+                testStartPages[t] = PRESET_TESTS[t].questionPages[1];
+                const testRegex = new RegExp(`\\b(TEST|PRACTICE\\s*TEST|ĐỀ)\\s*0?${t}\\b`, 'i');
+                for (let p = 1; p <= totalPages; p++) {
+                    const pData = pageLines[p];
+                    if (!pData) continue;
+                    const foundTestHeader = pData.lines.some(l => testRegex.test(l.text));
+                    const hasListeningOrQ1 = pData.lines.some(l => /(LISTENING|PART\s*1|Questions?\s*1\s*[-–]\s*7|\b1\s+What|\b1\s+Where|\b1\s+Which|\b1\s+Who|\b1\s+How)/i.test(l.text));
+                    if (foundTestHeader && hasListeningOrQ1) {
+                        testStartPages[t] = p;
+                        break;
+                    }
+                }
+            }
+
+            // Bước 2: Quét tọa độ Y chính xác của từng câu 1 -> 25 trong phạm vi trang của từng đề
+            for (let t = 1; t <= 10; t++) {
+                scannedQuestionCoords[t] = {};
+                const startP = testStartPages[t];
+                const endP = Math.min(totalPages, (t < 10 ? testStartPages[t + 1] : startP + 5));
+
+                for (let q = 1; q <= 25; q++) {
+                    const fallbackPage = Math.min(totalPages, PRESET_TESTS[t].questionPages[q] || startP);
+                    let matched = null;
+
+                    for (let p = startP; p <= endP; p++) {
+                        const pData = pageLines[p];
+                        if (!pData) continue;
+
+                        for (let i = 0; i < pData.lines.length; i++) {
+                            const line = pData.lines[i];
+                            const qPattern = new RegExp(`^(?:Question\\s*)?${q}(?:[\\.:\\)\\]]|\\s+(?:What|Where|When|Who|Which|How|Why|The|A|An|In|On|At|To|For|You|He|She|It|They|We|If|As|By|My|His|Her|Their|Our|[A-Z]))`, 'i');
+                            const gapPattern = new RegExp(`(?:\\(${q}\\)|\\b${q}\\s*[_\\.…]{2,})`, 'i');
+
+                            if (qPattern.test(line.text) || (q >= 14 && gapPattern.test(line.text))) {
+                                const topRatio = Math.max(0.02, (line.y - 18) / pData.height);
+                                let heightRatio = q <= 7 ? 0.23 : (q <= 13 ? 0.16 : 0.08);
+                                if (topRatio + heightRatio > 0.98) {
+                                    heightRatio = Math.max(0.06, 0.98 - topRatio);
+                                }
+                                matched = {
+                                    page: p,
+                                    yRatioTop: topRatio,
+                                    yRatioHeight: heightRatio
+                                };
+                                break;
+                            }
+                        }
+                        if (matched) break;
+                    }
+
+                    if (matched) {
+                        scannedQuestionCoords[t][q] = matched;
+                    } else {
+                        // Fallback phân chia tỉ lệ theo số thứ tự câu trên trang
+                        const posInPart = q <= 7 ? ((q - 1) % 4) / 4 : (q <= 13 ? ((q - 8) % 6) / 6 : ((q - 14) / 12));
+                        scannedQuestionCoords[t][q] = {
+                            page: fallbackPage,
+                            yRatioTop: Math.min(0.85, 0.1 + posInPart * 0.72),
+                            yRatioHeight: q <= 7 ? 0.22 : (q <= 13 ? 0.15 : 0.07)
+                        };
+                    }
+                }
+            }
+        }
+
+        async function renderPdfPage(pageNum, highlightCoord = null) {
+            if (!pdfDocInstance) return;
+            const totalPages = pdfDocInstance.numPages;
+            pdfCurrentPage = Math.max(1, Math.min(totalPages, pageNum));
+
+            document.getElementById('pdfCurrentPageLabel').textContent = pdfCurrentPage;
+            document.getElementById('pdfZoomLabel').textContent = `${Math.round(pdfZoomScale * 100)}%`;
+
+            if (pdfRenderTask) {
+                try { pdfRenderTask.cancel(); } catch (e) {}
+            }
+
+            try {
+                const page = await pdfDocInstance.getPage(pdfCurrentPage);
+                const wrapper = document.getElementById('pdfCanvasWrapper');
+                const canvas = document.getElementById('pdfCanvas');
+                const stage = document.getElementById('pdfPageStage');
+                const spotlight = document.getElementById('pdfSpotlightBox');
+
+                const unscaledViewport = page.getViewport({ scale: 1.0 });
+                const availableWidth = Math.max(260, wrapper.clientWidth - 20);
+                const fitScale = (availableWidth / unscaledViewport.width) * pdfZoomScale;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+                const viewport = page.getViewport({ scale: fitScale * dpr });
+                const cssWidth = unscaledViewport.width * fitScale;
+                const cssHeight = unscaledViewport.height * fitScale;
+
+                canvas.width = Math.floor(viewport.width);
+                canvas.height = Math.floor(viewport.height);
+                canvas.style.width = `${cssWidth}px`;
+                canvas.style.height = `${cssHeight}px`;
+                stage.style.width = `${cssWidth}px`;
+                stage.style.height = `${cssHeight}px`;
+
+                const ctx = canvas.getContext('2d');
+                pdfRenderTask = page.render({ canvasContext: ctx, viewport });
+                await pdfRenderTask.promise;
+
+                if (highlightCoord && highlightCoord.page === pdfCurrentPage) {
+                    const topPx = highlightCoord.yRatioTop * cssHeight;
+                    const heightPx = Math.max(36, highlightCoord.yRatioHeight * cssHeight);
+                    spotlight.style.top = `${topPx}px`;
+                    spotlight.style.height = `${heightPx}px`;
+                    spotlight.classList.remove('hidden');
+
+                    const targetScrollTop = Math.max(0, topPx - wrapper.clientHeight * 0.22);
+                    wrapper.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
+                } else {
+                    spotlight.classList.add('hidden');
+                }
+            } catch (err) {
+                if (err?.name !== 'RenderingCancelledException') {
+                    console.error('Lỗi render PDF:', err);
+                }
+            }
+        }
+
+        function changePdfPage(delta) {
+            if (!pdfDocInstance) return;
+            renderPdfPage(pdfCurrentPage + delta, null);
+        }
+
+        function changePdfZoom(delta) {
+            if (!pdfDocInstance) return;
+            pdfZoomScale = Math.max(0.6, Math.min(2.5, +(pdfZoomScale + delta).toFixed(2)));
+            const activeQ = parseInt(document.getElementById('quickQuestionJump').value) || activeReflexQId;
+            renderPdfPage(pdfCurrentPage, scannedQuestionCoords[currentTestId]?.[activeQ] || null);
+        }
+
+        // ==========================================
+        // 3. NAVIGATION, REFLEX & STUDY MODES
+        // ==========================================
+        async function goToQuestion(qNumStr, notify = true) {
+            const qNum = parseInt(qNumStr);
+            if (!qNum) return;
+
+            const jumpSelect = document.getElementById('quickQuestionJump');
+            if (jumpSelect) jumpSelect.value = qNum.toString();
+
+            switchRightTab('quiz');
+            const cardEl = document.getElementById(`question-card-${qNum}`);
+            if (cardEl) {
+                cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            const spotlightLabel = document.getElementById('spotlightLabel');
+            if (spotlightLabel) spotlightLabel.textContent = `Câu ${qNum}`;
+
+            if (pdfDocInstance) {
+                const coord = scannedQuestionCoords[currentTestId]?.[qNum] || {
+                    page: PRESET_TESTS[currentTestId]?.questionPages?.[qNum] || 1,
+                    yRatioTop: 0.12,
+                    yRatioHeight: 0.2
+                };
+                await renderPdfPage(coord.page, coord);
+                if (notify) showToast(`Đã trỏ tới Câu ${qNum} (Trang ${coord.page})`);
+            } else if (notify) {
+                const fallbackP = PRESET_TESTS[currentTestId]?.questionPages?.[qNum];
+                showToast(`Câu ${qNum} nằm ở Trang ${fallbackP} — Hãy mở file PDF để tự động chiếu khung!`);
+            }
+        }
+
+        function toggleExpandPdfPane() {
+            const pdfPane = document.getElementById('pdfPane');
+            isPdfExpanded = !isPdfExpanded;
+            if (isVerticalSplit) {
+                pdfPane.style.height = isPdfExpanded ? '66%' : '44%';
+            } else {
+                pdfPane.style.width = isPdfExpanded ? '66%' : '50%';
+            }
+            if (pdfDocInstance) {
+                setTimeout(() => {
+                    const activeQ = parseInt(document.getElementById('quickQuestionJump').value) || activeReflexQId;
+                    renderPdfPage(pdfCurrentPage, scannedQuestionCoords[currentTestId]?.[activeQ] || null);
+                }, 220);
+            }
+        }
+
+        function switchRightTab(tabName) {
+            const quizContainer = document.getElementById('questionsContainer');
+            const cramContainer = document.getElementById('cramSheetContainer');
+            const tabQuizBtn = document.getElementById('tabQuizBtn');
+            const tabCramBtn = document.getElementById('tabCramSheetBtn');
+            const partQuickJumps = document.getElementById('partQuickJumps');
+
+            if (tabName === 'quiz') {
+                quizContainer.classList.remove('hidden');
+                cramContainer.classList.add('hidden');
+                partQuickJumps.classList.remove('hidden');
+                tabQuizBtn.className = 'px-2.5 py-1 rounded-xl bg-pink-600 text-white font-bold shadow-xs transition';
+                tabCramBtn.className = 'px-2.5 py-1 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-900 border border-pink-200 font-bold transition';
+            } else {
+                quizContainer.classList.add('hidden');
+                cramContainer.classList.remove('hidden');
+                partQuickJumps.classList.add('hidden');
+                tabQuizBtn.className = 'px-2.5 py-1 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-900 border border-pink-200 font-bold transition';
+                tabCramBtn.className = 'px-2.5 py-1 rounded-xl bg-pink-600 text-white font-bold shadow-xs transition';
+                renderMasterCramSheet();
+            }
+        }
+
+        function toggleCramMode() {
+            isCramMode = !isCramMode;
+            const btn = document.getElementById('cramModeBtn');
+            if (isCramMode) {
+                btn.classList.replace('bg-fuchsia-500', 'bg-fuchsia-700');
+                btn.innerHTML = '<i class="fa-solid fa-eye-slash mr-1"></i>Ẩn key';
+                showToast('Đã bật Học thuộc: Hiện sẵn đáp án + mẹo nhớ!');
+            } else {
+                btn.classList.replace('bg-fuchsia-700', 'bg-fuchsia-500');
+                btn.innerHTML = '<i class="fa-solid fa-eye mr-1"></i>Xem key';
+                showToast('Đã ẩn đáp án.');
+            }
+            switchRightTab('quiz');
+            renderQuestions();
+        }
+
+        function toggleReflexMode() {
+            isReflexMode = !isReflexMode;
+            const btn = document.getElementById('reflexModeBtn');
+            const banner = document.getElementById('reflexBanner');
+            if (isReflexMode) {
+                btn.classList.replace('bg-pink-600', 'bg-fuchsia-800');
+                btn.innerHTML = '<i class="fa-solid fa-stop mr-1"></i>Tắt nhảy';
+                banner.classList.remove('hidden');
+                activeReflexQId = questions[0]?.id || 1;
+                document.getElementById('reflexCurrentQLabel').textContent = `Câu ${activeReflexQId}`;
+                goToQuestion(activeReflexQId, false);
+                renderQuestions();
+                showToast('Đã bật Tự nhảy: Chọn xong tự lật sang câu tiếp theo!');
+            } else {
+                btn.classList.replace('bg-fuchsia-800', 'bg-pink-600');
+                btn.innerHTML = '<i class="fa-solid fa-forward-step mr-1"></i>Tự nhảy';
+                banner.classList.add('hidden');
+                renderQuestions();
+            }
+        }
+
+        function shuffleQuestionOrder() {
+            const mcQuestions = questions.filter(q => q.type === 'MC3');
+            const textQuestions = questions.filter(q => q.type !== 'MC3');
+            for (let i = mcQuestions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [mcQuestions[i], mcQuestions[j]] = [mcQuestions[j], mcQuestions[i]];
+            }
+            questions = [...mcQuestions, ...textQuestions];
+            activeReflexQId = questions[0]?.id || 1;
+            document.getElementById('reflexCurrentQLabel').textContent = `Câu ${activeReflexQId}`;
+            renderQuestions();
+            goToQuestion(activeReflexQId, false);
+            showToast('Đã đảo ngẫu nhiên thứ tự các câu trắc nghiệm!');
+        }
+
+        function toggleWrongOnlyFilter() {
+            filterWrongOnly = !filterWrongOnly;
+            const btn = document.getElementById('retryWrongBtn');
+            btn.classList.toggle('bg-pink-700', filterWrongOnly);
+            btn.classList.toggle('text-white', filterWrongOnly);
+            btn.classList.toggle('bg-rose-200', !filterWrongOnly);
+            btn.classList.toggle('text-rose-900', !filterWrongOnly);
+            btn.textContent = filterWrongOnly ? 'Hiện tất cả' : 'Ôn câu sai';
+            renderQuestions();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (isSubmitted) return;
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+
+            const key = e.key.toUpperCase();
+            const optMap = { 'A': 'A', '1': 'A', 'B': 'B', '2': 'B', 'C': 'C', '3': 'C' };
+            if (optMap[key]) {
+                const currentQ = questions.find(q => q.id === activeReflexQId);
+                if (currentQ && currentQ.type === 'MC3') {
+                    e.preventDefault();
+                    selectOption(currentQ.id, optMap[key]);
+                }
+            }
+        });
+
+        // ==========================================
+        // 4. QUIZ DATA & RENDERING
+        // ==========================================
+        function buildQuestionsFromPreset(testId) {
+            const data = PRESET_TESTS[testId];
+            if (!data) return [];
+            const list = [];
+
+            data.p1.forEach((ans, idx) => {
+                const qNum = idx + 1;
+                list.push({ id: qNum, part: 1, type: 'MC3', answer: ans, guide: data.guides[qNum] || '' });
+            });
+            data.p2.forEach((ans, idx) => {
+                const qNum = idx + 8;
+                list.push({ id: qNum, part: 2, type: 'MC3', answer: ans, guide: data.guides[qNum] || '' });
+            });
+            data.p3.forEach((ans, idx) => {
+                const qNum = idx + 14;
+                list.push({ id: qNum, part: 3, type: 'TEXT', answer: ans, guide: data.guides[qNum] || '' });
+            });
+
+            return list;
+        }
+
+        function updateQuickQuestionDropdown() {
+            const jumpSelect = document.getElementById('quickQuestionJump');
+            if (!jumpSelect) return;
+            jumpSelect.innerHTML = `<option value="">Nhảy câu...</option>` +
+                questions.map(q => {
+                    const p = scannedQuestionCoords[currentTestId]?.[q.id]?.page || PRESET_TESTS[currentTestId]?.questionPages?.[q.id] || '';
+                    return `<option value="${q.id}">Câu ${q.id}${p ? ` (Tr.${p})` : ''}</option>`;
+                }).join('');
+        }
+
+        function loadPresetTest(testId) {
+            currentTestId = parseInt(testId);
+            const data = PRESET_TESTS[currentTestId];
+            questions = buildQuestionsFromPreset(currentTestId);
+            filterWrongOnly = false;
+            document.getElementById('retryWrongBtn').classList.add('hidden');
+
+            document.getElementById('currentTestTitle').textContent = data.title;
+            document.getElementById('pageBadge').textContent = data.pages.replace('Trang ', 'Tr.');
+            updateQuickQuestionDropdown();
+            resetQuiz();
+
+            if (pdfDocInstance) {
+                goToQuestion(1, false);
+            }
+        }
+
+        function checkAnswerMatch(userVal, correctVal) {
+            if (!userVal) return false;
+            const cleanUser = userVal.trim().toLowerCase().replace(/[.,!?]/g, '');
+            const validVariants = correctVal.split('/').map(v => v.trim().toLowerCase().replace(/[.,!?]/g, ''));
+            return validVariants.includes(cleanUser);
+        }
+
+        function renderQuestions() {
+            const container = document.getElementById('questionsContainer');
+            container.innerHTML = '';
+
+            let currentPart = 0;
+            const partTitles = {
+                1: "PART 1 (Câu 1 - 7): Chọn tranh A, B hoặc C",
+                2: "PART 2 (Câu 8 - 13): Hội thoại chọn A, B hoặc C",
+                3: "PART 3 (Câu 14 - 25): Điền từ vào chỗ trống"
+            };
+
+            const visibleQuestions = filterWrongOnly
+                ? questions.filter(q => !checkAnswerMatch(userAnswers[q.id], q.answer))
+                : questions;
+
+            if (visibleQuestions.length === 0 && filterWrongOnly) {
+                container.innerHTML = `<div class="text-center py-8 text-xs font-extrabold text-pink-700">Tuyệt vời! Bạn đã làm đúng 100% tất cả các câu!</div>`;
+                updateStats();
+                return;
+            }
+
+            visibleQuestions.forEach((q) => {
+                if (q.part !== currentPart) {
+                    currentPart = q.part;
+                    const partHeader = document.createElement('div');
+                    partHeader.className = 'sticky top-0 z-10 bg-gradient-to-r from-pink-600 via-fuchsia-600 to-rose-500 text-white text-[11px] font-extrabold px-3.5 py-2 rounded-2xl shadow-sm flex items-center justify-between';
+                    partHeader.innerHTML = `<span><i class="fa-solid fa-sparkles mr-1.5 text-pink-200"></i>${partTitles[currentPart]}</span>`;
+                    container.appendChild(partHeader);
+                }
+
+                const userAns = userAnswers[q.id] || '';
+                const isCorrect = checkAnswerMatch(userAns, q.answer);
+                const showImmediateResult = isSubmitted || Boolean(instantChecked[q.id]);
+
+                let cardBorder = 'border-pink-200 bg-pink-50/90';
+                if (showImmediateResult) {
+                    cardBorder = isCorrect
+                        ? 'border-pink-500 ring-2 ring-pink-300 bg-gradient-to-br from-pink-100 to-fuchsia-100/80 quiz-card-pop'
+                        : 'border-rose-500 ring-2 ring-rose-300 bg-gradient-to-br from-rose-100 to-pink-100 quiz-card-pop';
+                } else if (isReflexMode && q.id === activeReflexQId) {
+                    cardBorder = 'border-fuchsia-500 ring-2 ring-fuchsia-300 bg-pink-100/80';
+                } else if (isCramMode) {
+                    cardBorder = 'border-pink-400 bg-pink-100/70';
+                }
+
+                const card = document.createElement('div');
+                card.id = `question-card-${q.id}`;
+                card.className = `p-3 rounded-3xl border-2 ${cardBorder} shadow-sm transition-all`;
+
+                const targetPage = scannedQuestionCoords[currentTestId]?.[q.id]?.page || PRESET_TESTS[currentTestId]?.questionPages?.[q.id];
+
+                let headerHtml = `
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <button onclick="playClickSound(); goToQuestion(${q.id})" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-2xl bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:opacity-95 active:scale-95 text-white text-xs font-extrabold shadow-xs transition">
+                            <i class="fa-solid fa-location-dot text-[10px] text-pink-200"></i>
+                            <span>Câu ${q.id}</span>
+                            ${targetPage ? `<span class="text-[10px] font-semibold text-pink-100">• Tr.${targetPage}</span>` : ''}
+                        </button>
+                        ${showImmediateResult ? (
+                            isCorrect
+                            ? `<span class="px-2.5 py-1 rounded-xl bg-pink-600 text-white text-xs font-extrabold shadow-xs"><i class="fa-solid fa-circle-check mr-1"></i>Chuẩn rồi! • Key: ${q.answer}</span>`
+                            : `<span class="px-2.5 py-1 rounded-xl bg-rose-600 text-white text-xs font-extrabold shadow-xs"><i class="fa-solid fa-circle-xmark mr-1"></i>Chưa đúng • Key: ${q.answer}</span>`
+                        ) : (isCramMode ? `<span class="px-2.5 py-1 rounded-xl bg-pink-200 text-pink-950 text-xs font-extrabold">Key: ${q.answer}</span>` : `<span class="text-[11px] font-bold text-pink-400">Chọn đáp án</span>`)}
+                    </div>
+                `;
+
+                let inputHtml = '';
+                if (q.type === 'MC3') {
+                    inputHtml = `<div class="grid grid-cols-3 gap-2">`;
+                    ['A', 'B', 'C'].forEach(opt => {
+                        const selected = userAns.toUpperCase() === opt;
+                        let btnStyle = 'bg-pink-100/70 hover:bg-pink-200/80 text-pink-950 border-pink-300';
+
+                        if (!showImmediateResult && isCramMode && opt === q.answer.toUpperCase()) {
+                            btnStyle = 'bg-fuchsia-600 text-white border-fuchsia-600 font-extrabold shadow-sm';
+                        } else if (showImmediateResult) {
+                            if (opt === q.answer.toUpperCase()) {
+                                btnStyle = 'bg-gradient-to-r from-pink-500 to-fuchsia-600 text-white border-pink-600 font-extrabold shadow-md';
+                            } else if (selected && opt !== q.answer.toUpperCase()) {
+                                btnStyle = 'bg-rose-500 text-white border-rose-600 line-through opacity-90';
+                            } else {
+                                btnStyle = 'bg-pink-100/40 text-pink-400 border-pink-200';
+                            }
+                        }
+
+                        inputHtml += `
+                            <button onclick="selectOption(${q.id}, '${opt}')" ${isSubmitted ? 'disabled' : ''} class="py-3 rounded-2xl border-2 text-sm font-extrabold active:scale-95 transition flex items-center justify-center gap-1.5 ${btnStyle}">
+                                <span>${opt}</span>
+                                ${showImmediateResult && opt === q.answer.toUpperCase() ? '<i class="fa-solid fa-check text-xs"></i>' : ''}
+                            </button>
+                        `;
+                    });
+                    inputHtml += `</div>`;
+                } else {
+                    const displayVal = (!showImmediateResult && isCramMode && !userAns) ? q.answer : userAns;
+                    inputHtml = `
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" value="${displayVal}" onfocus="goToQuestion(${q.id}, false)" oninput="enterTextAnswer(${q.id}, this.value)" onkeydown="if(event.key==='Enter'){checkTextImmediate(${q.id});}" ${isSubmitted ? 'disabled' : ''}
+                                placeholder="Nhập từ câu ${q.id}..."
+                                class="flex-1 min-w-0 px-3.5 py-2.5 text-sm rounded-2xl border-2 ${isCramMode && !showImmediateResult ? 'border-fuchsia-400 bg-pink-100 font-bold text-pink-950' : 'border-pink-300 bg-pink-50 text-pink-950'} focus:outline-none focus:border-pink-500">
+                            <button onclick="checkTextImmediate(${q.id})" ${isSubmitted ? 'disabled' : ''} class="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-fuchsia-600 hover:opacity-95 active:scale-95 text-white text-xs font-extrabold shrink-0 shadow-xs">
+                                Kiểm tra
+                            </button>
+                        </div>
+                    `;
+                }
+
+                let guideHtml = '';
+                if (q.guide && (showImmediateResult || isCramMode)) {
+                    guideHtml = `
+                        <p class="mt-2.5 text-xs text-pink-950 bg-pink-100/90 border border-pink-300 px-3 py-2 rounded-2xl leading-relaxed font-medium">
+                            <i class="fa-solid fa-wand-magic-sparkles text-pink-600 mr-1.5"></i>${q.guide}
+                        </p>
+                    `;
+                }
+
+                card.innerHTML = headerHtml + inputHtml + guideHtml;
+                container.appendChild(card);
+            });
+
+            updateStats();
+        }
+
+        function selectOption(qId, opt) {
+            if (isSubmitted) return;
+            userAnswers[qId] = opt;
+            instantChecked[qId] = true;
+            activeReflexQId = qId;
+
+            const idx = questions.findIndex(q => q.id === qId);
+            const isRight = checkAnswerMatch(opt, questions[idx].answer);
+
+            if (isRight) {
+                playCorrectSound();
+            } else {
+                playWrongSound();
+            }
+
+            renderQuestions();
+
+            const nextQ = questions[idx + 1];
+            if (isReflexMode && nextQ) {
+                setTimeout(() => {
+                    if (isReflexMode) {
+                        activeReflexQId = nextQ.id;
+                        document.getElementById('reflexCurrentQLabel').textContent = `Câu ${nextQ.id}`;
+                        goToQuestion(nextQ.id, false);
+                        renderQuestions();
+                    }
+                }, isRight ? 500 : 1150);
+            } else if (isReflexMode && !nextQ) {
+                showToast('Chúc mừng bạn đã hoàn thành cả 25 câu!');
+            }
+        }
+
+        function checkTextImmediate(qId) {
+            if (isSubmitted) return;
+            instantChecked[qId] = true;
+            activeReflexQId = qId;
+            const qObj = questions.find(q => q.id === qId);
+            if (qObj && checkAnswerMatch(userAnswers[qId], qObj.answer)) {
+                playCorrectSound();
+            } else {
+                playWrongSound();
+            }
+            renderQuestions();
+        }
+
+        function enterTextAnswer(qId, val) {
+            if (isSubmitted) return;
+            userAnswers[qId] = val;
+            if (instantChecked[qId]) {
+                delete instantChecked[qId];
+                renderQuestions();
+                return;
+            }
+            updateStats();
+        }
+
+        function updateStats() {
+            const answeredCount = questions.filter(q => (userAnswers[q.id] || '').trim() !== '').length;
+            const correctSoFar = questions.filter(q => instantChecked[q.id] && checkAnswerMatch(userAnswers[q.id], q.answer)).length;
+            const pct = questions.length ? Math.round((answeredCount / questions.length) * 100) : 0;
+            document.getElementById('quizStats').textContent = `Tiến độ Quiz: ${answeredCount}/${questions.length} (${pct}%) • Đúng: ${correctSoFar} câu`;
+            const bar = document.getElementById('quizProgressBar');
+            if (bar) bar.style.width = `${pct}%`;
+        }
+
+        function gradeQuiz() {
+            isSubmitted = true;
+            let correctCount = 0;
+            questions.forEach(q => {
+                if (checkAnswerMatch(userAnswers[q.id], q.answer)) correctCount++;
+            });
+
+            const wrongCount = questions.length - correctCount;
+            document.getElementById('scoreText').textContent = `Kết quả: ${correctCount} / ${questions.length} câu đúng (${Math.round((correctCount / questions.length) * 100)}%)`;
+            document.getElementById('scoreBanner').classList.remove('hidden');
+            document.getElementById('submitBtn').classList.add('hidden');
+            document.getElementById('resetBtn').classList.remove('hidden');
+
+            const retryBtn = document.getElementById('retryWrongBtn');
+            const bannerRetryBtn = document.getElementById('bannerRetryWrongBtn');
+            if (wrongCount > 0) {
+                retryBtn.classList.remove('hidden');
+                bannerRetryBtn.classList.remove('hidden');
+            } else {
+                retryBtn.classList.add('hidden');
+                bannerRetryBtn.classList.add('hidden');
+            }
+
+            renderQuestions();
+            showToast(`Hoàn thành: ${correctCount}/${questions.length} câu đúng!`);
+        }
+
+        function resetQuiz() {
+            userAnswers = {};
+            instantChecked = {};
+            isSubmitted = false;
+            filterWrongOnly = false;
+            activeReflexQId = questions[0]?.id || 1;
+            document.getElementById('scoreBanner').classList.add('hidden');
+            document.getElementById('submitBtn').classList.remove('hidden');
+            document.getElementById('retryWrongBtn').classList.add('hidden');
+            renderQuestions();
+        }
+
+        function renderMasterCramSheet() {
+            const container = document.getElementById('cramSheetContainer');
+            if (!container) return;
+            let html = `
+                <div class="bg-pink-100/80 border border-pink-200 rounded-2xl p-3 text-xs text-rose-950">
+                    <div class="font-extrabold flex items-center gap-1.5">
+                        <i class="fa-solid fa-heart text-pink-600"></i>
+                        <span>Bảng Học Thuộc Siêu Tốc 10 Đề (250 Câu)</span>
+                    </div>
+                    <p class="mt-1 text-[11px] text-rose-800">Chạm vào đề bất kỳ để mở ngay trang PDF và luyện phản xạ.</p>
+                </div>
+            `;
+
+            for (let t = 1; t <= 10; t++) {
+                const test = PRESET_TESTS[t];
+                html += `
+                    <div class="bg-white rounded-2xl border border-pink-200 p-3 shadow-sm space-y-2 text-xs">
+                        <div class="flex items-center justify-between border-b border-pink-100 pb-2">
+                            <div>
+                                <span class="font-extrabold text-rose-950 text-sm">Đề ${t.toString().padStart(2, '0')}</span>
+                                <span class="ml-1.5 px-2 py-0.5 rounded-lg bg-pink-100 text-rose-800 text-[11px] font-bold">${test.pages}</span>
+                            </div>
+                            <button onclick="document.getElementById('testSelector').value='${t}'; loadPresetTest(${t}); switchRightTab('quiz');" class="px-2.5 py-1 rounded-xl bg-pink-600 text-white font-bold transition">
+                                Luyện đề này
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-pink-700 font-semibold">${test.duplicateNote}</p>
+                        <div class="space-y-1.5">
+                            <div class="bg-pink-50/70 p-2 rounded-xl">
+                                <span class="font-bold text-rose-900">Part 1 (1-7):</span>
+                                <span class="font-mono font-bold text-pink-700 ml-1">${test.p1.map((a, i) => `${i + 1}${a}`).join(' • ')}</span>
+                            </div>
+                            <div class="bg-pink-50/70 p-2 rounded-xl">
+                                <span class="font-bold text-rose-900">Part 2 (8-13):</span>
+                                <span class="font-mono font-bold text-rose-600 ml-1">${test.p2.map((a, i) => `${i + 8}${a}`).join(' • ')}</span>
+                            </div>
+                            <div class="bg-pink-50/70 p-2 rounded-xl">
+                                <span class="font-bold text-rose-900">Part 3 (14-25):</span>
+                                <span class="font-mono text-rose-950 ml-1">${test.p3.map((a, i) => `${i + 14}.${a}`).join(', ')}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        function openSetupModal() {
+            const lines = questions.map(q => `${q.id} | ${q.type} | ${q.answer} | ${q.guide || ''}`);
+            document.getElementById('bulkInput').value = lines.join('\n');
+            document.getElementById('setupModal').classList.remove('hidden');
+        }
+
+        function closeSetupModal() {
+            document.getElementById('setupModal').classList.add('hidden');
+        }
+
+        function saveBulkQuestions() {
+            const raw = document.getElementById('bulkInput').value.trim();
+            if (!raw) return;
+
+            const parsed = [];
+            raw.split('\n').forEach((line, idx) => {
+                if (!line.trim()) return;
+                const parts = line.split('|').map(p => p.trim());
+                const id = parseInt(parts[0]) || (idx + 1);
+                const part = id <= 7 ? 1 : (id <= 13 ? 2 : 3);
+                parsed.push({
+                    id,
+                    part,
+                    type: (parts[1] && parts[1].toUpperCase() === 'TEXT') ? 'TEXT' : 'MC3',
+                    answer: parts[2] || 'A',
+                    guide: parts[3] || ''
+                });
+            });
+
+            if (parsed.length > 0) {
+                questions = parsed;
+                resetQuiz();
+                closeSetupModal();
+                showToast('Đã lưu cập nhật đáp án!');
+            }
+        }
+
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2800);
+        }
+
+        window.addEventListener('resize', () => {
+            if (pdfDocInstance) {
+                const activeQ = parseInt(document.getElementById('quickQuestionJump').value) || activeReflexQId;
+                renderPdfPage(pdfCurrentPage, scannedQuestionCoords[currentTestId]?.[activeQ] || null);
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadPresetTest(1);
+        });
+    </script>
+</body>
+</html>
